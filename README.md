@@ -1,6 +1,11 @@
 # 몽글 오락실
 
-브라우저에서 바로 하는 작은 오락실입니다. 설치나 빌드 없이 `index.html`을 열면 됩니다. three.js와 글꼴을 내려받으므로 인터넷 연결이 필요합니다.
+**▶ 바로 하기: https://hunjeong93.github.io/monggle-arcade/**
+
+- [몽글 캐처 (인형뽑기)](https://hunjeong93.github.io/monggle-arcade/#claw)
+- [쇠날개 비행단 (탄막 슈팅)](https://hunjeong93.github.io/monggle-arcade/#shooter)
+
+브라우저에서 바로 하는 작은 오락실입니다. 위 주소로 접속하거나, 내려받아 `index.html`을 열면 됩니다. 설치나 빌드는 필요 없습니다. three.js와 글꼴을 내려받으므로 인터넷 연결이 필요합니다.
 
 왼쪽 가장자리의 손잡이를 누르면 게임을 고를 수 있습니다. 하던 게임은 멈춘 채 남아 있습니다.
 
