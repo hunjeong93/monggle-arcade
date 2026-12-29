@@ -1,0 +1,188 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<title>몽글 오락실</title>
+<meta name="claude:search" content="게임을 골라서 하는 작은 오락실입니다. 봉제인형을 집게로 뽑는 3D 인형뽑기 '몽글 캐처'와, 동물 메카닉 네 기를 골라 세 스테이지를 돌파하는 탄막 슈팅 '쇠날개 비행단'이 들어 있습니다. 왼쪽 버튼으로 목록을 열어 게임을 바꾸면 하던 게임은 그 자리에서 기다립니다.">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+KR:wght@400;600&family=Jua&display=swap">
+<style>
+  :root {
+    --cream: #fff3dc; --cream-deep: #f3dfba; --ink: #3b2217; --ink-soft: #755543;
+    --coral: #d94f30; --coral-dark: #a93619; --mustard: #f2b134; --focus: #22659f;
+    --display: "Jua", "Malgun Gothic", "Apple SD Gothic Neo", sans-serif;
+    --body: "IBM Plex Sans KR", "Malgun Gothic", "Apple SD Gothic Neo", sans-serif;
+    --drawer: min(328px, calc(100vw - 60px));
+    --tab: 44px;
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; height: 100%; overflow: hidden; }
+  body { background: #24423d; color: var(--ink); font: 400 14px/1.5 var(--body); word-break: keep-all; -webkit-tap-highlight-color: transparent; }
+  h1, h2, p, ul { margin: 0; padding: 0; }
+  button { font: inherit; color: inherit; cursor: pointer; touch-action: manipulation; }
+  button:focus-visible { outline: 3px solid var(--focus); outline-offset: 2px; }
+
+  /* 숨긴 게임은 크기를 유지해야 하므로 display 가 아니라 visibility 로 감춘다 */
+  #games iframe { position: fixed; inset: 0; width: 100%; height: 100%; border: 0; visibility: hidden; }
+  #games iframe.on { visibility: visible; }
+
+  #scrim { position: fixed; inset: 0; z-index: 2; background: rgb(24 14 8 / .55); }
+  #scrim[hidden] { display: none; }
+
+  #drawer {
+    position: fixed; inset: 0 auto 0 0; width: var(--drawer); z-index: 3; padding: 22px 18px; overflow: auto;
+    background: var(--cream); box-shadow: 8px 0 30px rgb(20 12 6 / .4);
+    transform: translateX(-104%); visibility: hidden; transition: transform .24s cubic-bezier(.2, .8, .3, 1), visibility 0s .24s;
+  }
+  .open #drawer { transform: none; visibility: visible; transition-delay: 0s; }
+  #drawer h1 { font: 400 30px/1.1 var(--display); color: var(--coral-dark); }
+  #drawer > p { color: var(--ink-soft); margin: 6px 0 16px; }
+  #list { list-style: none; display: grid; gap: 12px; }
+  .game { width: 100%; border: 0; border-radius: 16px; padding: 10px; background: var(--cream-deep); display: grid; grid-template-columns: 84px 1fr; gap: 12px; align-items: center; text-align: left; }
+  .game:hover { background: #ecd19d; }
+  .game svg { width: 84px; height: 84px; display: block; border-radius: 12px; }
+  .game b { display: block; font: 400 21px/1.2 var(--display); }
+  .game small { display: block; font-size: 13px; line-height: 1.45; color: #64463a; }
+  .game em { display: none; font: 600 13px/1.4 var(--body); color: #fff; background: var(--coral-dark); border-radius: 8px; padding: 1px 8px; width: max-content; margin-top: 5px; }
+  .game[aria-current] { background: #ffe0a0; box-shadow: inset 0 0 0 3px var(--mustard); }
+  .game[aria-current] em { display: block; }
+
+  #toggle {
+    position: fixed; left: 0; top: 50%; width: var(--tab); height: 72px; transform: translateY(-50%); z-index: 4;
+    border: 0; padding: 0; background: none; transition: left .24s cubic-bezier(.2, .8, .3, 1);
+  }
+  /* 보이는 손잡이는 .grip, 누르는 영역은 버튼 전체 */
+  #toggle .grip {
+    position: absolute; inset: 0 auto 0 0; width: var(--grip, 40px); display: grid; place-items: center;
+    background: var(--coral-dark); color: #fff; border-radius: 0 14px 14px 0; box-shadow: 0 4px 12px rgb(20 12 6 / .45);
+  }
+  #toggle:hover .grip { background: #8d2a10; }
+  #toggle:focus-visible { outline: none; }
+  #toggle:focus-visible .grip { outline: 3px solid #fff; outline-offset: -4px; }
+  #toggle svg { width: 22px; height: 22px; fill: none; stroke: currentColor; stroke-width: 2.4; stroke-linecap: round; stroke-linejoin: round; }
+  #toggle .shut, .open #toggle .menu { display: none; }
+  .open #toggle .shut { display: block; }
+  .open #toggle { left: var(--drawer); }
+  /* 넓지만 낮은 화면: 인형뽑기 정보판(아래 끝 약 330px) 밑으로 내린다 */
+  @media (min-width: 1000px) and (min-height: 641px) { #toggle { top: max(50%, 384px); } }
+  /* 좁은 화면: 손잡이만 얇게. 슈팅 놀이판은 이 폭만큼 비켜 앉는다 */
+  @media (max-width: 599px) { #toggle { --grip: 26px; } #toggle .grip { border-radius: 0 10px 10px 0; } #toggle svg { width: 18px; } .open #toggle { --grip: 44px; } }
+  @media (prefers-reduced-motion: reduce) { #drawer, #toggle { transition: none; } }
+</style>
+</head>
+<body>
+<button id="toggle" type="button" aria-expanded="false" aria-controls="drawer" aria-label="게임 목록 열기">
+  <span class="grip">
+    <svg class="menu" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h.01M9 6h11M4 12h.01M9 12h11M4 18h.01M9 18h11"/></svg>
+    <svg class="shut" viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg>
+  </span>
+</button>
+<nav id="drawer" aria-label="게임 목록" inert>
+  <h1>몽글 오락실</h1>
+  <p>하던 게임은 멈춘 채로 기다려요.</p>
+  <ul id="list"></ul>
+</nav>
+<div id="scrim" hidden></div>
+<main id="games"></main>
+
+<script>
+/* 게임을 추가하려면 이 배열에 한 항목만 더하면 된다 */
+const GAMES = [
+  {
+    id: 'claw', name: '몽글 캐처', src: 'claw.html', desc: '집게로 봉제인형을 뽑는 3D 인형뽑기',
+    art: `<rect width="84" height="84" fill="#28514a"/><rect x="14" y="8" width="56" height="68" rx="8" fill="#d94f30"/><rect x="20" y="18" width="44" height="40" rx="4" fill="#bfe0d6"/>
+      <path d="M42 18v11" stroke="#3b2217" stroke-width="2.5"/><path d="M42 29l-8 6 2 8M42 29l8 6-2 8" fill="none" stroke="#3b2217" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>
+      <circle cx="42" cy="50" r="9" fill="#f7dfb8"/><circle cx="39" cy="49" r="1.6" fill="#3b2217"/><circle cx="45" cy="49" r="1.6" fill="#3b2217"/><path d="M40 53q2 2 4 0" fill="none" stroke="#3b2217" stroke-width="1.4"/>
+      <circle cx="27" cy="54" r="6" fill="#f2b134"/><circle cx="57" cy="54" r="6" fill="#2f8f7f"/><rect x="24" y="64" width="14" height="6" rx="2" fill="#3b2217"/><circle cx="54" cy="67" r="4" fill="#f2b134"/>`,
+  },
+  {
+    id: 'shooter', name: '쇠날개 비행단', src: 'shooter.html', desc: '동물 메카닉 네 기로 돌파하는 탄막 슈팅',
+    art: `<rect width="84" height="84" fill="#5d8a72"/><path d="M0 60q20-8 42 0t42 0v24H0z" fill="#4b7763"/>
+      <g stroke="#3b2217" stroke-width="2" stroke-linejoin="round"><g fill="#2f8f7f"><path id="f" d="M42 56l-5 16 5 7 5-7z"/><path d="M39 55l-14 11v8l8-1z"/><path d="M45 55l14 11v8l-8-1z"/><path d="M37 52l-19 4-4 7 8 2z"/><path d="M47 52l19 4 4 7-8 2z"/></g>
+      <path d="M42 26c-6 6-9 14-8 22l8 11 8-11c1-8-2-16-8-22z" fill="#d94f30"/><path d="M42 20l-4 9h8z" fill="#f2b134"/></g>
+      <g fill="#f2b134" stroke="#3b2217" stroke-width="1"><circle cx="42" cy="71" r="2.6"/><circle cx="28" cy="69" r="2.4"/><circle cx="56" cy="69" r="2.4"/></g>
+      <g fill="#fff3dc" stroke="#a93619" stroke-width="3"><circle cx="20" cy="17" r="5"/><circle cx="42" cy="9" r="5"/><circle cx="64" cy="17" r="5"/><circle cx="13" cy="36" r="4"/><circle cx="71" cy="36" r="4"/></g>`,
+  },
+];
+const SAVE_KEY = 'monggle-arcade-v1';
+const $ = (id) => document.getElementById(id);
+const byId = (id) => GAMES.find((g) => g.id === id);
+const frames = new Map(); // 게임 id -> iframe
+let current = null, open = false;
+
+const send = (id, type) => frames.get(id)?.contentWindow?.postMessage({ type }, '*');
+/** 보이는 게임이면서 서랍이 닫혀 있을 때만 움직인다 */
+const sync = (id) => send(id, id === current && !open ? 'monggle:resume' : 'monggle:pause');
+
+function focusGame() {
+  const frame = frames.get(current);
+  if (!frame || open) return;
+  frame.focus();
+  frame.contentWindow?.focus();
+}
+
+function show(id) {
+  current = id;
+  if (!frames.has(id)) {
+    const frame = document.createElement('iframe');
+    frame.src = byId(id).src;
+    frame.title = byId(id).name;
+    frame.allow = 'autoplay';
+    frame.addEventListener('load', () => { if (id === current) focusGame(); });
+    frames.set(id, frame);
+    $('games').append(frame);
+  }
+  for (const [key, frame] of frames) {
+    frame.classList.toggle('on', key === id);
+    frame.inert = key !== id;
+    sync(key);
+  }
+  for (const button of $('list').querySelectorAll('button')) {
+    if (button.dataset.id === id) button.setAttribute('aria-current', 'true'); else button.removeAttribute('aria-current');
+  }
+  try { localStorage.setItem(SAVE_KEY, JSON.stringify({ last: id })); } catch { /* 저장소가 막혀 있으면 기억하지 않는다 */ }
+  if (location.hash !== `#${id}`) { try { history.replaceState(null, '', `#${id}`); } catch { /* 샌드박스에서는 생략 */ } }
+}
+
+function setOpen(on) {
+  if (open === on) return;
+  open = on;
+  document.body.classList.toggle('open', on);
+  $('drawer').inert = !on;
+  $('scrim').hidden = !on;
+  frames.get(current).inert = on;
+  $('toggle').setAttribute('aria-expanded', String(on));
+  $('toggle').setAttribute('aria-label', on ? '게임 목록 닫기' : '게임 목록 열기');
+  sync(current);
+  if (on) $('list').querySelector('[aria-current]')?.focus(); else focusGame();
+}
+
+$('list').append(...GAMES.map((g) => {
+  const li = document.createElement('li');
+  li.innerHTML = `<button class="game" type="button" data-id="${g.id}"><svg viewBox="0 0 84 84" aria-hidden="true">${g.art}</svg><span><b>${g.name}</b><small>${g.desc}</small><em>지금 하는 중</em></span></button>`;
+  li.firstChild.addEventListener('click', () => { show(g.id); setOpen(false); focusGame(); });
+  return li;
+}));
+
+$('toggle').addEventListener('mousedown', (e) => e.preventDefault()); // 누르는 순간 게임이 포커스를 잃지 않게
+$('toggle').addEventListener('click', () => setOpen(!open));
+$('scrim').addEventListener('pointerdown', (e) => { e.preventDefault(); setOpen(false); });
+addEventListener('keydown', (e) => { if (e.key === 'Escape' && open) { e.preventDefault(); setOpen(false); } });
+addEventListener('hashchange', () => { const id = location.hash.slice(1); if (byId(id) && id !== current) { show(id); focusGame(); } });
+addEventListener('message', (e) => {
+  if (e.data?.type !== 'monggle:ready') return;
+  for (const [id, frame] of frames) {
+    if (e.source !== frame.contentWindow) continue;
+    sync(id);
+    if (id === current) focusGame();
+  }
+});
+
+let first = location.hash.slice(1);
+if (!byId(first)) { try { first = JSON.parse(localStorage.getItem(SAVE_KEY))?.last; } catch { first = null; } }
+show(byId(first) ? first : 'claw');
+</script>
+</body>
+</html>
